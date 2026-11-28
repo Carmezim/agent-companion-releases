@@ -282,8 +282,17 @@ permission profile:
 codex sandbox -P PROFILE --allow-unix-socket /exact/read.sock -- agents sessions --json
 ```
 
-This release does not change harness permissions. Keep existing settings and
+Companion does not change harness permissions. Keep existing settings and
 grant only that endpoint; do not enable unrestricted socket access.
+
+On macOS, the Codex socket flag can permit binding as well as connecting. To
+restrict who can supply monitor observations, every untrusted client's filesystem
+profile must keep the socket directory read-only, including when it does not yet
+exist. Protecting only the reader cannot stop another client from replacing the
+endpoint. Preserve workspace writes and existing secret exclusions, and test each
+effective profile before granting persistent access. Start the monitor from your
+normal terminal or panel. Unsandboxed processes running as your user share access
+to these files and sockets.
 
 ## Files and updates
 
