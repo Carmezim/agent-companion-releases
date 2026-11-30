@@ -196,6 +196,10 @@ Optional PR tracking starts off. Type `:prs on` to enable it with your existing
 GitHub CLI login, or `:prs off` to stop it. Codex checkout branch/commit matches
 and supported native Claude links appear in Details. Checkout matches describe
 Git relationships, not which agent owns the work; multiple matches stay visible.
+A third session-card line shows the linked PR's cached state and its number
+when it fits, or counts by state for multiple PRs. Stale and unchecked states stay explicit.
+Sessions without linked PRs keep two lines. Clicking the PR summary opens the
+agent session; individual PR links remain in Details.
 Use `:pr URL` to choose an explicit session link. `:prs refresh 15s` saves a check
 interval; `r` requests fresh checks, including after authenticating `gh` again.
 Confirmed merged PRs stop automatic status checks and do not become stale just
