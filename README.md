@@ -239,7 +239,9 @@ with a diagram of the data flow. Readers use:
 
 ```sh
 agents sessions --json
+agents sessions --cursor --json
 agents wait attention --timeout 1m --json
+agents wait changes --since TOKEN --timeout 1m --json
 agents socket
 ```
 
@@ -250,6 +252,27 @@ Exit codes are 0 for an observation or match, 2 for a wait timeout, 3 when the
 collector or its data is unavailable, and 4 for invalid arguments or protocol.
 Check coverage and original observation times: a recorded request may already
 have been answered in its harness.
+
+To react to changes, start with `sessions --cursor --json`, retain its cursor,
+then pass it to `wait changes`. A changed result includes the current snapshot
+and a replacement cursor. A timeout retains the cursor. A reset means the monitor
+restarted: use the returned snapshot as a new baseline. Changes can be combined;
+this interface does not replay every event. Use `agents wait changes --help` for the
+response fields and error handling.
+
+Weekly usage is a separate query and does not need a running monitor:
+
+```sh
+agents query usage
+agents query usage --provider codex --refresh
+agents query usage --help
+```
+
+Ordinary queries read local reports. Claude reports usage through its configured
+status line; Codex's explicit refresh reads its native account limits and makes no
+model request. Refresh attempts share a 60-second cooldown. Responses distinguish
+an observation from unavailable or unsupported data and retain the provider's
+reported percentage and reset time. These values are not shown in the panel.
 
 The collector shares collection work across readers. It checks for registry
 changes and periodically discovers native activity. Reads do not initiate
