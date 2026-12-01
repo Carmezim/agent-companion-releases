@@ -13,8 +13,10 @@ agents --update
 agents --version
 ```
 
-Close and reopen the panel to load the new version. Your agents keep running.
-Existing tracking settings and preferences stay in place.
+For panels older than 0.9.0, close and reopen once to load the new version.
+In 0.9.0 and later, `:reload` loads an installed update in the same pane.
+You can also run `:update` inside the panel to install and reload in one step.
+Your agents keep running; tracking settings and view preferences stay in place.
 
 - Pi users: run `/reload` inside **each open Pi session** after updating.
 - If tracking already works, keep your hook setup. If you never enabled it,

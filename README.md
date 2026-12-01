@@ -300,7 +300,8 @@ Open panels respect the stop and collect directly; reopening a panel tries
 startup again. Failed startup also keeps the direct path. Workspace views use
 their own checks and do not start an unused shared monitor.
 Plain `agents serve` still runs in the foreground and stops with Ctrl+C.
-Restart the monitor and reopen panels after updating to use the installed code.
+Restart the monitor and use `:reload` in open panels after updating to load the
+installed code. Reopen panels older than 0.9.0.
 Agent read commands never start a service automatically. Use the same registry scope
 (`TERMINAL_WORKSPACE_STATE`, when overridden) for the collector and its readers.
 
@@ -339,7 +340,12 @@ picker. Provider conversation files stay intact.
 
 Run `agents --update` to install the latest public release. It verifies that
 release's installer and files before running it, preserves launchers, local state and the previous version directory,
-and leaves running agents alone. Reopen your panel to use the new version.
+and leaves running agents alone. Type `:reload` in an open panel to load it.
+You can also type `:update` in the panel to install and reload in one step.
+Installer progress appears in the same pane; the panel returns with its selected
+session, search and filters. Finish or cancel any answer draft first.
+Panels older than 0.9.0 must be reopened once to gain these commands.
+Other open panels and the shared monitor keep their current build.
 Run `/reload` inside each open Pi session to load its refreshed adapter.
 Versions before 0.3.2 can update by running the installer again.
 
