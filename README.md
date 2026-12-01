@@ -207,6 +207,9 @@ from age. `r` still rechecks them; automatic checks resume if a successful check
 reports a different status.
 Select a PR row in Details and press Enter to open Files changed in your browser.
 `:pr open` also works when the session has one PR; with several, choose a row.
+The selected caption is highlighted and the footer shows `Enter browse`.
+Opening messages identify the PR and host; `:messages` keeps the full repository,
+PR number and host for copying. Copy the PR URL from Session details.
 Discovery uses the checkout recorded by the harness. If that directory is not a
 Git checkout, use `:pr URL` to associate a PR explicitly. Git, missing CLI,
 authentication, repository access and timeout failures have separate messages.
