@@ -1,6 +1,6 @@
 # Agent Companion beta quick start
 
-Agent Companion shows local Codex, Claude and Pi sessions in one terminal panel.
+Agent Companion shows local Codex, Claude, Pi and Antigravity CLI sessions in one terminal panel.
 It reads native harness data and makes no model requests. You do not need
 agent-workflow, custom agent instructions, Python or a compiler.
 
@@ -21,9 +21,14 @@ Your agents keep running; tracking settings and view preferences stay in place.
 - Pi users: run `/reload` inside **each open Pi session** after updating.
 - If tracking already works, keep your hook setup. If you never enabled it,
   or a harness is missing, follow the matching setup below.
-- If you run a background monitor, restart it with `agents serve --stop`,
-  then `agents serve --background`. A monitor started with plain
-  `agents serve` still stops with Ctrl+C in its own terminal.
+- After updating, run `agents serve --stop`, then reload the panel with
+  `:reload` or reopen it. This starts the updated monitor. Leaving an older
+  monitor running can keep the panel on local checks and agent queries on the
+  older readers.
+- If you keep a monitor running without a panel, run `agents serve --background`
+  after stopping the old one, from the same Rex shell you use for Companion.
+  A monitor started with plain `agents serve` still stops with Ctrl+C in its
+  own terminal.
 
 The bottom-right panel version identifies the code it is running.
 `agents --version` identifies the installed code; an already-open panel can
@@ -61,8 +66,21 @@ terminal-workspace setup-pi --apply
 ```
 
 Run `/reload` inside each open Pi session, or restart Pi. Pi supplies names,
-model, reasoning, activity and failures. Questions and child agents are not
-tracked yet. Setup **without `--apply` only previews changes**.
+model, reasoning, activity and failures. Pi 1.7+ also reports extension UI prompts
+needing input; respond in Pi. Question content, panel answers and child agents
+remain unavailable. Setup **without `--apply` only previews changes**.
+
+For Antigravity CLI (`agy`):
+
+```sh
+terminal-workspace setup-antigravity --apply
+```
+
+Restart `agy` to load the observer. It supplies native session names, IDs, models,
+activity, questions and tool-confirmation waits. Respond inside Antigravity.
+Existing status-line output and disabled settings are preserved. See
+[Antigravity support](https://github.com/Carmezim/agent-companion-releases#antigravity-cli)
+for setup, removal and observation limits.
 
 Native names take precedence. Unnamed sessions use their native ID when
 available; Pi's `/name` command gives a session a name.
@@ -98,6 +116,30 @@ The panel reports refused requests and destinations it cannot verify.
 
 Panel and floating modes need no tmux. The optional `agents --workspace` mode
 requires tmux 3.6+ and keeps a list beside agent terminals.
+
+### Restore Companion after a Rex restart
+
+This needs a Rex version that implements the program-resume protocol. Older
+servers ignore the report and still support normal panel use. Companion reports
+how to reopen its own panel. Rex requires a custom trust rule before it will use
+that report; Companion does not change your Rex settings.
+Add these rules to your Rex configuration if you want automatic restoration,
+replacing the example with your installed TUI's absolute path:
+
+```lua
+local companion = "/Users/YOUR_USER/.local/share/agent-companion-current/bin/agent-companion-tui"
+rex.set("resume.trust.companion-panel", { command = { companion } })
+rex.set("resume.trust.companion-overlay", {
+  command = { companion, "--restore-rex-overlay" },
+})
+```
+
+The stable installation path follows updates. Development builds report their
+own executable path instead. Workspace views and panels using a different HOME,
+registry or harness-source override do not advertise restoration. `:q` and typed
+Ctrl-C clear the report. Closing Rex preserves it; Rex makes the final restore
+decision. See [Rex's resume rules](https://www.superlogical.com/rex/docs/customize/resume-rules)
+for directory restrictions and troubleshooting.
 
 ## Shared session monitoring
 

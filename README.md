@@ -2,7 +2,7 @@
 
 For someone installing the public binary release without the source repository.
 
-Keep local Codex, Claude and Pi sessions visible in a terminal panel. The companion
+Keep local Codex, Claude, Pi and Antigravity CLI sessions visible in a terminal panel. The companion
 is compiled Zig code; it makes no model requests and never switches providers.
 
 ## Install
@@ -12,7 +12,7 @@ navigation require Ghostty with AppleScript support. Rex floating mode and
 navigation require a local Rex API 12 server and its `rex` CLI on PATH.
 Opening a Rex terminal also requires one connected local Rex app with
 **Settings → Rex Server → Remote Control** enabled.
-Install Codex or Claude separately using their own account and setup instructions.
+Install each agent separately using its own account and setup instructions.
 
 Download and run the installer:
 
@@ -131,9 +131,36 @@ Acknowledging panel attention does not answer a question or grant permission.
 Pi 1.2.0, 1.3.0 and 1.5.0 are also supported for names, model/effort, activity and
 errors. Install Pi separately, run `terminal-workspace setup-pi --apply`, then
 restart Pi or use `/reload`. Use ordinary `pi` sessions with panel/floating mode,
-or `:new pi` in workspace mode. Questions and child agents are not tracked yet.
+or `:new pi` in workspace mode. Pi 1.7+ adds extension UI prompt observations;
+question content, panel answers and child tracking remain unavailable.
 
-Native names take precedence for Codex, Claude and Pi. Unnamed sessions show an
+## Antigravity CLI
+
+Install Google's Antigravity CLI (`agy`) separately, then enable its observer:
+
+```sh
+terminal-workspace setup-antigravity --apply
+```
+
+Restart open Antigravity terminals after setup. Companion observes native names,
+IDs, model, effort, activity, questions and tool-confirmation waits. Answer and
+approve in Antigravity. Existing hooks and custom status-line output are
+preserved. Setup leaves an explicitly disabled status line disabled and explains
+how to enable observation. Updates refresh this adapter only after opt-in.
+
+Launch `agy` normally or use `:new agy` in workspace mode. Companion preserves
+native arguments and does not select a model or permission mode. This adapter
+does not collect transcripts, usage limits or child-agent identities, and it
+does not measure run duration. Remove it with
+`terminal-workspace setup-antigravity --remove --apply`, then restart `agy`.
+
+The compact agent-facing session JSON keeps its existing provider values, so
+Antigravity appears as `provider: "unknown"` there. Native session IDs, activity
+and input observations remain available. The panel identifies it as Antigravity.
+
+## Session names
+
+Native names take precedence for Codex, Claude, Pi and Antigravity. Unnamed sessions show an
 abbreviated native session ID in the list and the full ID in Details. Pi's `/name`
 command assigns a name. In Rex, a Codex terminal without a verified conversation
 can use its program-written terminal title as a display label. Details marks its

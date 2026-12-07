@@ -231,6 +231,9 @@ complete=1
 if ! "$release/bin/agent-companion" setup-pi --refresh; then
   printf 'The app is installed, but the optional Pi adapter could not be refreshed. Run terminal-workspace setup-pi to inspect it.\n' >&2
 fi
+if ! "$release/bin/agent-companion" setup-antigravity --refresh; then
+  printf 'The app is installed, but the optional Antigravity adapter could not be refreshed. Run terminal-workspace setup-antigravity to inspect it.\n' >&2
+fi
 if [[ $runtime_only -eq 1 ]]; then
   printf '\nUpdated. Use :reload in open panels running 0.9.0 or later. Reopen your panel on older versions. Your agents keep running.\nPi users: run /reload inside each open Pi session to load the refreshed adapter.\nEnable direct Claude tracking: terminal-workspace setup-hooks --apply; then restart and resume Claude.\n'
 else
