@@ -141,6 +141,13 @@ Ctrl-C clear the report. Closing Rex preserves it; Rex makes the final restore
 decision. See [Rex's resume rules](https://www.superlogical.com/rex/docs/customize/resume-rules)
 for directory restrictions and troubleshooting.
 
+## Follow pull requests with Flow
+
+Run `flow --version` to check the installed command. Choose repositories in
+your Flow configuration, then start `flow pr watch` in a terminal. You or an
+agent can read its latest observations with `flow pr list --json` while it
+runs. [Flow setup and example configuration](README.md#use-flow-to-follow-pull-requests)
+
 ## Shared session monitoring
 
 The **session monitor**, also called the collector, is a separate local Zig

@@ -126,9 +126,7 @@ cleanup() {
   return "$result"
 }
 trap cleanup EXIT
-# Installers up to 0.3.37 download agent-companion-macos-arm64.tar.gz and
-# require its eight-file layout; releases keep that archive for them
-# (scripts/package-archives). This installer uses the runtime archive.
+# The target installer owns this release’s six-file archive layout.
 archive=agent-companion-runtime-macos-arm64.tar.gz
 if [[ -n "$directory" ]]; then
   [[ "$directory" == /* ]] || { printf 'Release directory must be absolute.\n' >&2; exit 2; }
@@ -147,6 +145,7 @@ actual="$(/usr/bin/shasum -a 256 "$stage/$archive")"
 cat > "$stage/expected-files" <<'FILES'
 bin/agent-companion
 bin/agent-companion-tui
+bin/flow
 install-receipt.json
 scripts/agents
 scripts/terminal-workspace
@@ -165,16 +164,16 @@ FILES
   }
 ' > "$stage/archive.tar"
 /usr/bin/tar -tf "$stage/archive.tar" | /usr/bin/awk '
-  NR > 5 || length($0) > 128 { exit 1 }
+  NR > 6 || length($0) > 128 { exit 1 }
   { print }
-  END { if (NR != 5) exit 1 }
+  END { if (NR != 6) exit 1 }
 ' | LC_ALL=C /usr/bin/sort > "$stage/actual-files"
 /usr/bin/cmp -s "$stage/expected-files" "$stage/actual-files" || { printf 'Unexpected release archive contents.\n' >&2; exit 1; }
 # BSD tar with numeric owners has fixed numeric UID, GID and size columns.
 LC_ALL=C /usr/bin/tar -tvf "$stage/archive.tar" --numeric-owner | /usr/bin/awk '
   substr($0,1,1) != "-" || $5 !~ /^[0-9]+$/ || $5 > 33554432 { exit 1 }
   { total += $5; count++ }
-  END { if (total > 104857600 || count != 5) exit 1 }
+  END { if (total > 104857600 || count != 6) exit 1 }
 ' || { printf 'Archive contains links, special files or oversized contents.\n' >&2; exit 1; }
 mkdir "$stage/runtime"
 /usr/bin/tar -xf "$stage/archive.tar" -C "$stage/runtime"
@@ -228,6 +227,9 @@ else
   "$bin_root/terminal-workspace" --version
 fi
 complete=1
+if ! "$release/bin/agent-companion" install-native --link-flow "$bin_root" "$current"; then
+  printf 'The Flow shortcut could not be installed. Run %s/bin/flow instead.\n' "$current" >&2
+fi
 if ! "$release/bin/agent-companion" setup-pi --refresh; then
   printf 'The app is installed, but the optional Pi adapter could not be refreshed. Run terminal-workspace setup-pi to inspect it.\n' >&2
 fi

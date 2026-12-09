@@ -31,6 +31,28 @@ If `agents` is not found, add its directory to your shell configuration:
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
+## Use Flow to follow pull requests
+
+Flow ships with Companion on Apple Silicon. Run `flow --version` to check the
+installed build. If you already have a command named `flow` in `~/.local/bin`,
+the installer keeps it and prints the path to Companion’s copy. Use that
+path in place of `flow` in the commands below.
+
+To follow your pull requests, sign in with the GitHub CLI and create
+`~/.config/flow/config.json` (or `$XDG_CONFIG_HOME/flow/config.json`).
+Replace `example-org/example-repo` with a repository your account can read.
+
+```json
+{"github": {"repositories": ["example-org/example-repo"], "author": "@me"}}
+```
+
+Run `flow pr watch` in a terminal when you want Flow to collect GitHub updates.
+Leave it open while you work. From another terminal, run `flow pr list` or
+`flow pr show --repo example-org/example-repo 123`. Agents can use
+`flow pr list --json` to read the same local copy and see how old its facts are.
+Use `flow help` for the other commands. This release works with ordinary GitHub
+CLI access. You choose when to start the watcher.
+
 ## Open a view
 
 | Command | Behavior |
@@ -376,11 +398,11 @@ Other open panels and the shared monitor keep their current build.
 Run `/reload` inside each open Pi session to load its refreshed adapter.
 Versions before 0.3.2 can update by running the installer again.
 
-The next release keeps the five-file runtime archive so installs from 0.3.38
-through 0.3.40 can acquire the new updater. Subsequent updates use the target
-release's installer, allowing its runtime layout to evolve. Installs from
-0.3.37 and earlier must rerun the public installer; new releases omit their
-extra compatibility archive. Previously published release assets stay available.
+If you have 0.3.38 through 0.3.40, run the public installer above to upgrade
+directly. To keep using the older updater, first download the five v0.10.0
+assets and run `agents --update --from-directory=/absolute/path/to/assets`.
+Then run `agents --update` to install the latest release. For 0.3.37 and
+earlier, rerun the public installer. [v0.10.0 downloads](https://github.com/Carmezim/agent-companion-releases/releases/tag/v0.10.0)
 
 For a development build prepared on your own Mac, run `agents --update --local`.
 This installs the latest prepared local package; it does not compile unfinished
