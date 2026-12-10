@@ -410,7 +410,7 @@ and leaves running agents alone. Type `:reload` in an open panel to load it.
 You can also type `:update` in the panel to install and reload in one step.
 Both interactive update paths offer Flow setup once the installation finishes.
 Press Enter to skip, or enter **y** to open setup in the same terminal.
-The panel reopens afterward. Unattended updates finish without prompting.
+The panel reopens after setup. If you press Ctrl+C during Flow setup, the update is already installed. Type `:reload` in the restored panel to open it. A 0.11.0 panel can report that the update did not finish in this case. Unattended updates finish without prompting.
 Installer progress appears in the same pane; the panel returns with its selected
 session, search and filters. Finish or cancel any answer draft first.
 Panels older than 0.9.0 must be reopened once to gain these commands.
