@@ -1,0 +1,149 @@
+"""Test the standalone bootstrap with a temporary home and a fixture release.
+
+Fresh and repeated installs create one launcher and preserve user configuration.
+Checksum failures keep the installed binary. Conflicting launchers are preserved.
+A terminal install reads setup answers when the installer arrives on stdin.
+An explicit yes starts the watcher, Enter skips it, and a second run keeps the first watcher.
+"""
+import hashlib
+import os
+import pathlib
+import pty
+import select
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+@unittest.skipUnless(sys.platform == "darwin", "macOS bootstrap")
+class InstallFlow(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = pathlib.Path(self.tmp.name)
+        self.home = self.root / "home with spaces"
+        self.home.mkdir()
+        self.launcher = self.home / ".local/bin/flow"
+        flow = self.root / "flow"
+        flow.write_text('#!/bin/bash\ncase "$1" in --version) echo "flow 1.2.3" ;; setup) echo "Repository for test?"; read -r answer; echo "$answer" > "$HOME/answer" ;; esac\n')
+        flow.chmod(0o755)
+        self.archive = self.root / "flow-macos-arm64.tar.gz"
+        with tarfile.open(self.archive, "w:gz") as archive:
+            archive.add(flow, arcname="flow")
+        digest = hashlib.sha256(self.archive.read_bytes()).hexdigest()
+        (self.root / "SHA256SUMS").write_text(f"{digest}  {self.archive.name}\n")
+        curl = self.root / "curl"
+        curl.write_text('''#!/bin/bash
+case "${!#}" in */latest) printf https://github.com/Carmezim/agent-companion-releases/releases/tag/v1.2.3; exit ;; esac
+for arg in "$@"; do
+  case "$arg" in */releases/download/v1.2.3/*) asset=${arg##*/} ;; esac
+done
+/bin/cp "$FIXTURE/$asset" "${!#}"
+''')
+        curl.chmod(0o755)
+        self.script = (ROOT / "install-flow.sh").read_text().replace("/usr/bin/curl", str(curl))
+        self.env = dict(TERM="xterm", HOME=str(self.home), FIXTURE=str(self.root), PATH="/usr/bin:/bin", SHELL="/bin/bash")
+
+    def install(self):
+        return subprocess.run(["/bin/bash", "-s", "--", "--no-setup"], input=self.script, text=True, env=self.env, capture_output=True, timeout=20)
+
+    def test_fresh_repeat_and_failed_update(self):
+        first = self.install()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(subprocess.check_output([self.launcher, "--version"], text=True).strip(), "flow 1.2.3")
+        self.assertIn("setup", first.stdout)
+        settings = self.home / ".config/flow/config.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text("keep me")
+        self.assertEqual(self.install().returncode, 0)
+        before = self.launcher.read_bytes()
+        self.archive.write_bytes(b"corrupt")
+        failed = self.install()
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("checksum", failed.stderr)
+        self.assertEqual(self.launcher.read_bytes(), before)
+        self.assertEqual(settings.read_text(), "keep me")
+
+    def test_conflicting_launcher(self):
+        self.launcher.parent.mkdir(parents=True)
+        self.launcher.write_text("another program")
+        result = self.install()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("already exists", result.stderr)
+        self.assertEqual(self.launcher.read_text(), "another program")
+
+    def run_interactive(self, answers):
+        script = self.root / "bootstrap"
+        script.write_text(self.script)
+        pid, fd = pty.fork()
+        if pid == 0:
+            os.execve("/bin/bash", ["/bin/bash", "-c", 'cat "$1" | /bin/bash', "test", str(script)], self.env)
+        try:
+            transcript = b""
+            deadline = time.monotonic() + 10
+            for prompt, reply in answers:
+                while prompt not in transcript:
+                    remaining = deadline - time.monotonic()
+                    self.assertGreater(remaining, 0, transcript)
+                    self.assertTrue(select.select([fd], [], [], remaining)[0], transcript)
+                    data = os.read(fd, 8192)
+                    self.assertTrue(data, transcript)
+                    transcript += data
+                os.write(fd, reply + b"\n")
+            while time.monotonic() < deadline:
+                if select.select([fd], [], [], 0.05)[0]:
+                    try:
+                        data = os.read(fd, 8192)
+                    except OSError:
+                        data = b""
+                    transcript += data
+                child, status = os.waitpid(pid, os.WNOHANG)
+                if child:
+                    pid = 0
+                    self.assertEqual(os.waitstatus_to_exitcode(status), 0)
+                    break
+                time.sleep(0.02)
+            self.assertEqual(pid, 0, transcript)
+            return transcript
+        finally:
+            os.close(fd)
+            if pid:
+                os.kill(pid, 9)
+                os.waitpid(pid, 0)
+
+    def test_setup_from_piped_installer(self):
+        self.run_interactive([(b"Repository for test?", b"octocat/hello-world")])
+        self.assertEqual((self.home / "answer").read_text(), "octocat/hello-world\n")
+
+    def test_background_is_optional_and_repeatable(self):
+        config = self.home / ".config/flow/config.json"
+        config.parent.mkdir(parents=True)
+        config.write_text("{}")
+        screen = self.root / "screen"
+        screen.write_text('''#!/bin/bash
+if [[ $1 == -ls ]]; then
+    [[ ! -e "$HOME/started" ]] || echo '  123.flow-pr  (Detached)'
+    exit 1
+fi
+[[ "$1 $2 $3 $4" == "-c /dev/null -dmS flow-pr" && "$6 $7" == "pr watch" ]] || exit 1
+echo start >> "$HOME/started"
+''')
+        screen.chmod(0o755)
+        self.script = self.script.replace("/usr/bin/screen", str(screen))
+        first = (b"Repository for test?", b"test/repo")
+        prompt = b"in the background now?"
+        self.run_interactive([first, (prompt, b"")])
+        marker = self.home / "started"
+        self.assertFalse(marker.exists())
+        self.assertIn(b"background terminal is running", self.run_interactive([first, (prompt, b"y")]))
+        self.assertIn(b"already exists", self.run_interactive([first, (prompt, b"y")]))
+        self.assertEqual(marker.read_text(), "start\n")
+
+
+if __name__ == "__main__":
+    unittest.main()
