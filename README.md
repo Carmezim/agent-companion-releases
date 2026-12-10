@@ -33,26 +33,17 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ## Install Flow on its own
 
-Flow runs on Apple Silicon with macOS 13 or later. Download `flow-macos-arm64.tar.gz`
-and `SHA256SUMS` from the **same release** on the
-[public downloads page](https://github.com/Carmezim/agent-companion-releases/releases).
-The archive contains one program, `flow`. You can run it anywhere.
-
-In the download directory, verify the archive and unpack it into a new folder:
+On an Apple Silicon Mac with macOS 13 or later, paste this command into a terminal:
 
 ```sh
-awk '$2 == "flow-macos-arm64.tar.gz"' SHA256SUMS | shasum -a 256 -c - &&
-  mkdir flow-standalone &&
-  tar -xzf flow-macos-arm64.tar.gz -C flow-standalone &&
-  ./flow-standalone/flow --version
+(set -o pipefail; curl -fsSL https://raw.githubusercontent.com/Carmezim/agent-companion-releases/main/install-flow.sh | /bin/bash)
 ```
 
-Run `./flow-standalone/flow` to open setup. In the examples below, use
-`./flow-standalone/flow` in place of `flow` from that same directory. To use the shorter `flow` command,
-put the executable in a directory on your PATH. Run `command -v flow` first
-to check whether you already have a command with that name. For an update,
-unpack the newer release in a fresh directory. Your configuration and PR
-history live outside the executable directory.
+The installer downloads the latest public Flow release, verifies its checksum, and opens setup. Paste the GitHub URL of a repository you want to follow. Flow uses your existing GitHub CLI login. If you need one, install [GitHub CLI](https://cli.github.com/) and run `gh auth login`.
+
+After setup, choose **y** to start watching in the background, or press Enter to finish. You can close the terminal while the background watcher runs. To see its output, run `screen -r flow-pr`. Press Ctrl+A, then D to detach again. Press Ctrl+C in the watcher to stop it. Start it again after logging out or restarting your Mac.
+
+Rerun the install command to update Flow. Your repositories and PR history carry over. A watcher already running keeps its previous version until you stop and restart it. The executable lives at `~/.local/bin/flow`. If your shell cannot find it, the installer prints the command to add that directory to your path. If Companion already provides Flow, use `flow setup`.
 
 ## Use Flow to follow pull requests
 
@@ -64,7 +55,7 @@ path in place of `flow` in the commands below.
 1. Install the [GitHub CLI](https://cli.github.com/) if needed. Run `gh auth status` to check your account or `gh auth login` to sign in. That account needs read access to the repositories you choose.
 2. Run `flow` in a terminal, or answer **y** when Companion offers Flow after an update. Paste a GitHub repository URL or enter a name such as `octocat/hello-world`. In a checkout with one matching GitHub repository, press Enter to accept the suggestion. Add any other repositories, then press Enter to finish the list.
 3. Press Enter to follow your own open pull requests and refresh every 15 seconds. Choose **2** to enter a different GitHub author or refresh interval. Review the settings and enter **y** to save.
-4. Run `flow pr watch` and keep that terminal open. Press Ctrl+C to stop it.
+4. If setup already started your watcher, continue to step 5. To start it yourself, run `flow pr watch` in the foreground or `screen -c /dev/null -dmS flow-pr flow pr watch` in the background. Use `screen -ls` to find the background watcher and `screen -r flow-pr` to return to it.
 5. In another terminal, run `flow pr list` to see your pull requests. An agent can use `flow pr list --json` to read the same local copy.
 
 Run `flow setup` again to see the saved repositories and the file to edit.
