@@ -143,10 +143,10 @@ for directory restrictions and troubleshooting.
 
 ## Follow pull requests with Flow
 
-Run `flow --version` to check the installed command. Choose repositories in
-your Flow configuration, then start `flow pr watch` in a terminal. You or an
+Answer **y** to the Flow offer after `:update` or `agents --update`, or run `flow` later. Choose repositories, accept the suggested author and refresh interval or customize them, then confirm to save.
+Then run `flow pr watch` in that terminal. You or an
 agent can read its latest observations with `flow pr list --json` while it
-runs. [Flow setup and example configuration](README.md#use-flow-to-follow-pull-requests)
+runs. [Flow setup](README.md#use-flow-to-follow-pull-requests) · [Standalone download instructions](README.md#install-flow-on-its-own)
 
 ## Shared session monitoring
 

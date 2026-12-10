@@ -241,3 +241,46 @@ if [[ $runtime_only -eq 1 ]]; then
 else
   printf '\nInstalled. Add ~/.local/bin to PATH if needed.\nOpen: agents --panel\nWorkspace: brew install tmux; agents --workspace\nEnable native tracking: terminal-workspace setup-hooks --apply; then start or resume your agents.\nPi tracking: terminal-workspace setup-pi --apply; then /reload inside Pi.\n'
 fi
+
+# Setup is optional and may wait for the user. Finish installation and drop
+# its lock first, so a cancelled prompt cannot roll back or block an update.
+[[ $runtime_only -eq 1 ]] || exit 0
+trap - EXIT
+cleanup
+exec 9>&-
+
+offer_flow() {
+  # Keep the PID the bootstrap can terminate while the wizard reads input.
+  # Execute verified bytes and use the durable path for printed next steps.
+  exec -a "$current/bin/flow" "$release/bin/flow" setup --after-update
+}
+
+# Releases through 0.11.0 did not pass the original stdin. Only reopen a
+# controlling terminal for their foreground updater, or its invoking panel,
+# after checking the original reader is attached to this output terminal.
+legacy_terminal_input() {
+  local terminal panel_pid panel_exe
+  [[ "$0" == "$directory/install.sh" && "$directory" == */agent-companion-update.*/assets ]] || return 1
+  terminal="$(/usr/bin/tty <&7)" || return 1
+  legacy_reader() {
+    /usr/bin/perl -e 'alarm 2; exec @ARGV' /usr/sbin/lsof -nP -w -a -p "$1" -d 0 -Fn 2>/dev/null |
+      /usr/bin/grep -Fx "n$terminal" >/dev/null
+  }
+  if legacy_reader "$PPID"; then return 0; fi
+  panel_pid="$(/bin/ps -o ppid= -p "$PPID")" || return 1
+  panel_pid="${panel_pid//[[:space:]]/}"
+  [[ "$panel_pid" =~ ^[1-9][0-9]*$ && -n "$previous" ]] || return 1
+  panel_exe="$(/bin/ps -o comm= -p "$panel_pid")" || return 1
+  [[ "$panel_exe" -ef "$previous/bin/agent-companion-tui" ]] && legacy_reader "$panel_pid"
+}
+
+if [[ -t 1 ]] && /usr/bin/perl -MPOSIX -e 'exit((POSIX::tcgetpgrp(1) // -1) == getpgrp(0) ? 0 : 1)'; then
+  case "${AGENT_COMPANION_UPDATE_INPUT:-legacy}" in
+    fd8) if [[ -t 8 ]]; then offer_flow <&8 8<&-; fi ;;
+    legacy)
+      if [[ -t 0 ]]; then offer_flow
+      elif legacy_terminal_input 7>&1; then offer_flow </dev/tty
+      fi ;;
+  esac
+fi
+exit 0

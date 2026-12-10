@@ -31,6 +31,29 @@ If `agents` is not found, add its directory to your shell configuration:
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
+## Install Flow on its own
+
+Flow runs on Apple Silicon with macOS 13 or later. Download `flow-macos-arm64.tar.gz`
+and `SHA256SUMS` from the **same release** on the
+[public downloads page](https://github.com/Carmezim/agent-companion-releases/releases).
+The archive contains one program, `flow`. You can run it anywhere.
+
+In the download directory, verify the archive and unpack it into a new folder:
+
+```sh
+awk '$2 == "flow-macos-arm64.tar.gz"' SHA256SUMS | shasum -a 256 -c - &&
+  mkdir flow-standalone &&
+  tar -xzf flow-macos-arm64.tar.gz -C flow-standalone &&
+  ./flow-standalone/flow --version
+```
+
+Run `./flow-standalone/flow` to open setup. In the examples below, use
+`./flow-standalone/flow` in place of `flow` from that same directory. To use the shorter `flow` command,
+put the executable in a directory on your PATH. Run `command -v flow` first
+to check whether you already have a command with that name. For an update,
+unpack the newer release in a fresh directory. Your configuration and PR
+history live outside the executable directory.
+
 ## Use Flow to follow pull requests
 
 Flow ships with Companion on Apple Silicon. Run `flow --version` to check the
@@ -38,20 +61,14 @@ installed build. If you already have a command named `flow` in `~/.local/bin`,
 the installer keeps it and prints the path to Companion’s copy. Use that
 path in place of `flow` in the commands below.
 
-To follow your pull requests, sign in with the GitHub CLI and create
-`~/.config/flow/config.json` (or `$XDG_CONFIG_HOME/flow/config.json`).
-Replace `example-org/example-repo` with a repository your account can read.
+1. Install the [GitHub CLI](https://cli.github.com/) if needed. Run `gh auth status` to check your account or `gh auth login` to sign in. That account needs read access to the repositories you choose.
+2. Run `flow` in a terminal, or answer **y** when Companion offers Flow after an update. Paste a GitHub repository URL or enter a name such as `octocat/hello-world`. In a checkout with one matching GitHub repository, press Enter to accept the suggestion. Add any other repositories, then press Enter to finish the list.
+3. Press Enter to follow your own open pull requests and refresh every 15 seconds. Choose **2** to enter a different GitHub author or refresh interval. Review the settings and enter **y** to save.
+4. Run `flow pr watch` and keep that terminal open. Press Ctrl+C to stop it.
+5. In another terminal, run `flow pr list` to see your pull requests. An agent can use `flow pr list --json` to read the same local copy.
 
-```json
-{"github": {"repositories": ["example-org/example-repo"], "author": "@me"}}
-```
-
-Run `flow pr watch` in a terminal when you want Flow to collect GitHub updates.
-Leave it open while you work. From another terminal, run `flow pr list` or
-`flow pr show --repo example-org/example-repo 123`. Agents can use
-`flow pr list --json` to read the same local copy and see how old its facts are.
-Use `flow help` for the other commands. This release works with ordinary GitHub
-CLI access. You choose when to start the watcher.
+Run `flow setup` again to see the saved repositories and the file to edit.
+Flow uses the GitHub CLI. Ordinary repository access is sufficient.
 
 ## Open a view
 
@@ -391,6 +408,9 @@ Run `agents --update` to install the latest public release. It verifies that
 release's installer and files before running it, preserves launchers, local state and the previous version directory,
 and leaves running agents alone. Type `:reload` in an open panel to load it.
 You can also type `:update` in the panel to install and reload in one step.
+Both interactive update paths offer Flow setup once the installation finishes.
+Press Enter to skip, or enter **y** to open setup in the same terminal.
+The panel reopens afterward. Unattended updates finish without prompting.
 Installer progress appears in the same pane; the panel returns with its selected
 session, search and filters. Finish or cancel any answer draft first.
 Panels older than 0.9.0 must be reopened once to gain these commands.
