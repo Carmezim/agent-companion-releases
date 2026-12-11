@@ -61,6 +61,17 @@ path in place of `flow` in the commands below.
 Run `flow setup` again to see the saved repositories and the file to edit.
 Flow uses the GitHub CLI. Ordinary repository access is sufficient.
 
+### Wake an agent for one pull request
+
+1. Start `flow pr watch`, or reuse the watcher that setup started. If it was running during an upgrade, restart it in its terminal.
+2. In a second terminal, run `flow wakes show`. This previews notices without sending them.
+3. Ask your agent to run `flow wakes request OWNER/REPO#PR` for its PR. In the preview terminal, check the PR and destination session, then enter **y**.
+4. When you want delivery, enter `quit`, run `flow wakes send`, and confirm the saved assignment.
+
+Flow groups new changes for the PR and waits for the agent to become idle. Each notice gives the agent an ID to check with `flow notice verify NOTICE-ID`. To stop notices for that PR, enter `revoke OWNER/REPO#PR` in the delivery terminal.
+
+Claude needs a reachable inbox. Codex needs a reachable shared app server that knows the session. For Pi, run `flow setup pi` in your shell, then `/reload` and `/flow-wakes` in the Pi session. Antigravity CLI wake delivery is unavailable in this version. Run `flow help wakes` for the command reference.
+
 ## Open a view
 
 | Command | Behavior |

@@ -148,6 +148,8 @@ Then run `flow pr watch` in that terminal. You or an
 agent can read its latest observations with `flow pr list --json` while it
 runs. [Flow setup](README.md#use-flow-to-follow-pull-requests) · [Standalone download instructions](README.md#install-flow-on-its-own)
 
+To have Flow notify an idle agent when its PR needs work, follow [Wake an agent for one pull request](README.md#wake-an-agent-for-one-pull-request).
+
 ## Shared session monitoring
 
 The **session monitor**, also called the collector, is a separate local Zig
