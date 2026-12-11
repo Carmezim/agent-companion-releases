@@ -49,7 +49,7 @@ The installer verifies the download and opens setup. If it offers to add Flow to
 
 ### Set up Flow as an agent
 
-Check `flow --version` and `gh auth status`. On a fresh Mac, when the user asks you to install standalone Flow from an agent shell, run:
+Check `flow --version` or `"$HOME/.local/bin/flow" --version`, then `gh auth status`. On a fresh Mac, when the user asks you to install standalone Flow from an agent shell, run:
 
 ```sh
 repo=Carmezim/agent-companion-releases
@@ -63,7 +63,7 @@ Verify with `"$HOME/.local/bin/flow" --version`. For unattended setup, create `~
 {"github":{"repositories":["octocat/hello-world"]}}
 ```
 
-Ask the user to start `flow pr watch` and `flow wakes send` in separate terminals. Once `flow pr list` shows the PR, request the wake from the agent session that will receive it. The user approves the pairing in the sender terminal.
+Ask the user to run `~/.local/bin/flow pr watch` and `~/.local/bin/flow wakes send` in separate terminals. In the receiving agent session, run `~/.local/bin/flow pr list`. When the PR appears, run `~/.local/bin/flow wakes request 'octocat/hello-world#42'` with the actual PR. The user approves the pairing in the sender terminal.
 
 To install the optional skill, save the [Flow skill file](https://raw.githubusercontent.com/Carmezim/agent-companion-releases/main/skills/flow-pr-wakes/SKILL.md) as `~/.claude/skills/flow-pr-wakes/SKILL.md` for Claude Code or `~/.codex/skills/flow-pr-wakes/SKILL.md` for Codex. Create the directory first. In a new agent session, ask it to use `flow-pr-wakes` for your PR.
 
