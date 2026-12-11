@@ -33,44 +33,40 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ## Install Flow on its own
 
-On an Apple Silicon Mac with macOS 13 or later, paste this command into a terminal:
+Flow watches GitHub pull requests and can notify the local agent working on one. It runs on Apple Silicon with macOS 13 or later. If you installed Agent Companion, Flow is already included. Run `flow --version`. Wakes require Flow 0.13.0 or later. For an older Companion copy, run `agents --update`, then continue to setup. If the installer kept another program named `flow`, use the path it printed for Companion’s copy.
+
+Before running the installer, use `gh auth status` to check which GitHub account is signed in. That account needs read access to the repository. If you need GitHub CLI, install it and run `gh auth login`. [Get GitHub CLI](https://cli.github.com/)
+
+To install Flow by itself, run this in your terminal:
 
 ```sh
 (set -o pipefail; curl -fsSL https://raw.githubusercontent.com/Carmezim/agent-companion-releases/main/install-flow.sh | /bin/bash)
 ```
 
-The installer downloads the latest public Flow release, verifies its checksum, and opens setup. Paste the GitHub URL of a repository you want to follow. Flow uses your existing GitHub CLI login. If you need one, install [GitHub CLI](https://cli.github.com/) and run `gh auth login`.
-
-After setup, choose **y** to start watching in the background, or press Enter to finish. You can close the terminal while the background watcher runs. To see its output, run `screen -r flow-pr`. Press Ctrl+A, then D to detach again. Press Ctrl+C in the watcher to stop it. Start it again after logging out or restarting your Mac.
-
-Rerun the install command to update Flow. Your repositories and PR history carry over. A watcher already running keeps its previous version until you stop and restart it. The executable lives at `~/.local/bin/flow`. If your shell cannot find it, the installer prints the command to add that directory to your path. If Companion already provides Flow, use `flow setup`.
+The installer verifies the download and opens setup. If your shell later cannot find `flow`, use `~/.local/bin/flow` or add `~/.local/bin` to your path.
 
 ## Use Flow to follow pull requests
 
-Flow ships with Companion on Apple Silicon. Run `flow --version` to check the
-installed build. If you already have a command named `flow` in `~/.local/bin`,
-the installer keeps it and prints the path to Companion’s copy. Use that
-path in place of `flow` in the commands below.
+1. If the installer opened setup, continue there. Otherwise run `flow setup`. Paste your repository URL. Press Enter after the last repository. Accept the suggested author and 15-second refresh interval, or choose **2** to change them. Enter **y** to save.
+2. Start one watcher. Choose **y** if the standalone installer offers to start it in the background. Otherwise run `flow pr watch` and leave that terminal open.
+3. In another terminal, run `flow pr list`. When your open PR appears, Flow is tracking it. If the list is empty, run `flow setup`. It shows the saved repositories and the configuration file to edit. Check the repository and author in that file.
 
-1. Install the [GitHub CLI](https://cli.github.com/) if needed. Run `gh auth status` to check your account or `gh auth login` to sign in. That account needs read access to the repositories you choose.
-2. Run `flow` in a terminal, or answer **y** when Companion offers Flow after an update. Paste a GitHub repository URL or enter a name such as `octocat/hello-world`. In a checkout with one matching GitHub repository, press Enter to accept the suggestion. Add any other repositories, then press Enter to finish the list.
-3. Press Enter to follow your own open pull requests and refresh every 15 seconds. Choose **2** to enter a different GitHub author or refresh interval. Review the settings and enter **y** to save.
-4. If setup already started your watcher, continue to step 5. To start it yourself, run `flow pr watch` in the foreground or `screen -c /dev/null -dmS flow-pr flow pr watch` in the background. Use `screen -ls` to find the background watcher and `screen -r flow-pr` to return to it.
-5. In another terminal, run `flow pr list` to see your pull requests. An agent can use `flow pr list --json` to read the same local copy.
-
-Run `flow setup` again to see the saved repositories and the file to edit.
-Flow uses the GitHub CLI. Ordinary repository access is sufficient.
+To return to the installer’s background watcher, run `screen -r flow-pr`. Press Ctrl+A, then D to leave it running. Press Ctrl+C to stop it. Start it again after you log in to a new macOS session.
 
 ### Wake an agent for one pull request
 
-Claude needs a reachable session inbox. Codex needs a shared app server that knows the session and is reachable from the terminal running Flow. For Pi, run `flow setup pi` in your shell, then `/reload` and `/flow-wakes` in the target Pi session. Antigravity CLI wake delivery is unavailable in this version.
+Keep the watcher running. It reads GitHub. A second command, `flow wakes send`, delivers notices to the sessions you approve.
 
-1. Start `flow pr watch`, or reuse the watcher the standalone installer started. After updating Flow, restart an older watcher. For a background watcher, run `screen -r flow-pr` and press Ctrl+C. Then run `flow pr watch` at a shell prompt, or use the background command above.
-2. From a second terminal, wait until `flow pr list` shows your open PR. Run `flow wakes show` there to preview notices without sending them.
-3. Ask your agent to run `flow wakes request OWNER/REPO#PR` for its PR. In the preview terminal, check the PR and destination session, then enter **y**. Flow watches for changes that happen after assignment.
-4. To start sending, enter `quit`, then run `flow wakes send`. Check every PR and destination on the saved list. Entering **y** enables delivery for all of them.
+Claude needs a reachable session inbox. Codex needs a reachable shared app server that knows the session. For Pi, run `flow setup pi` in your terminal, then `/reload` and `/flow-wakes` in Pi. Antigravity CLI currently has no wake receiver.
 
-Flow groups new changes for the PR and waits for the agent to become idle. Each notice gives the agent an ID to check with `flow notice verify NOTICE-ID`. To stop notices for one PR, enter `revoke OWNER/REPO#PR` in the delivery terminal. Run `flow help wakes` for the command reference.
+1. **In a second terminal**, run `flow wakes send` and leave it open. If it lists saved assignments, check **every** PR and session before entering **y**. Press Enter to exit if any destination is wrong. To change the list, run `flow wakes show`, accept the saved list for preview, enter `revoke OWNER/REPO#NUMBER` for the unwanted PR, then enter `quit` and start the sender again.
+2. **In the agent session working on the PR**, ask the agent to run `flow wakes request OWNER/REPO#NUMBER` with its own PR, for example `flow wakes request 'octocat/hello-world#42'`.
+3. **In the sender terminal**, check that the request names the intended PR and session. Enter **y**. The **Assigned** line confirms the pairing. Flow takes the current PR as its starting point. A check that already failed at assignment does not trigger a notice.
+4. **When a new check fails or another supported change occurs**, Flow waits for the assigned agent to be idle. The notice gives the agent a command, `flow notice verify NOTICE-ID`. Before acting, the agent runs that command in the session that received the notice. On success it prints JSON identifying the PR, its head commit and the change that still applies.
+
+Enter `revoke OWNER/REPO#NUMBER` in the sender to stop notices for one PR. Enter `quit` to stop the sender. The watcher continues to refresh your PRs.
+
+**Updating Flow.** Rerun the standalone installer, or run `agents --update` for the Companion copy. Your repositories, PR history and saved assignments carry over. Stop and restart the watcher and sender to run the new version. Check the saved destinations when the sender starts.
 
 ## Open a view
 
