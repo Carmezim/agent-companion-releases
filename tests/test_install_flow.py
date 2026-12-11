@@ -3,7 +3,7 @@
 Fresh and repeated installs create one launcher and preserve user configuration.
 Checksum failures keep the installed binary. Conflicting launchers are preserved.
 A zsh terminal executes the README install block and reads interactive setup answers.
-The agent install block succeeds in a noninteractive zsh and leaves setup to the caller.
+The README agent prompt points to the Flow skill, whose install block succeeds in a noninteractive zsh and leaves setup to the caller.
 An explicit yes starts the watcher, Enter skips it, and a second run keeps the first watcher.
 """
 import hashlib
@@ -82,8 +82,8 @@ done
         self.assertIn("already exists", result.stderr)
         self.assertEqual(self.launcher.read_text(), "another program")
 
-    def guide_command(self, heading):
-        section = (ROOT / "README.md").read_text().split(heading + "\n", 1)[1]
+    def guide_command(self, heading, source="README.md"):
+        section = (ROOT / source).read_text().split(heading + "\n", 1)[1]
         command = re.search(r"^```sh\n(.*?)\n```$", section, re.MULTILINE | re.DOTALL)
         self.assertIsNotNone(command)
         (self.root / "bootstrap").write_text(self.script)
@@ -133,7 +133,10 @@ done
         self.assertEqual((self.home / "answer").read_text(), "octocat/hello-world\n")
 
     def test_agent_setup_from_readme(self):
-        command = self.guide_command("### Set up Flow as an agent")
+        skill = "skills/flow/SKILL.md"
+        prompt = (ROOT / "README.md").read_text().split("```text\n", 1)[1].split("\n```", 1)[0]
+        self.assertIn(f"https://github.com/Carmezim/agent-companion-releases/blob/main/{skill}", prompt.splitlines())
+        command = self.guide_command("## Install and configure", skill)
         result = subprocess.run(["/bin/zsh", "-dfc", command], env=self.env,
                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
