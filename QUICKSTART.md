@@ -143,12 +143,9 @@ for directory restrictions and troubleshooting.
 
 ## Follow pull requests with Flow
 
-Answer **y** to the Flow offer after `:update` or `agents --update`, or run `flow` later. Choose repositories, accept the suggested author and refresh interval or customize them, then confirm to save.
-Then run `flow pr watch` in that terminal. You or an
-agent can read its latest observations with `flow pr list --json` while it
-runs. [Flow setup](README.md#use-flow-to-follow-pull-requests) · [Standalone download instructions](README.md#install-flow-on-its-own)
+Companion includes Flow. Run `flow setup` to choose a repository, then `flow pr watch` to start the watcher. If the standalone installer already started a background watcher, use that one. In another terminal, run `flow pr list` and look for your PR.
 
-To have Flow notify an idle agent when its PR needs work, follow [Wake an agent for one pull request](README.md#wake-an-agent-for-one-pull-request).
+To wake the agent working on that PR, start `flow wakes send` in the second terminal. Ask the agent to request its PR and approve the destination in the sender terminal. [Set up and verify your first wake](README.md#wake-an-agent-for-one-pull-request) · [Install Flow without Companion](README.md#install-flow-on-its-own)
 
 ## Shared session monitoring
 
