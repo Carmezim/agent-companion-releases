@@ -57,7 +57,7 @@ url="https://raw.githubusercontent.com/$repo/main/install-flow.sh"
 (set -o pipefail; curl -fsSL "$url" | /bin/bash -s -- --no-setup)
 ```
 
-Verify with `"$HOME/.local/bin/flow" --version`. For unattended setup, create `~/.config/flow/config.json` with the requested repositories. Respect `FLOW_CONFIG` or `XDG_CONFIG_HOME` if set. If the file exists, add only the requested repository and preserve its other settings. For example:
+Verify with `"$HOME/.local/bin/flow" --version`. For unattended setup, create `~/.config/flow/config.json` with the requested repositories. Respect `FLOW_CONFIG` or `XDG_CONFIG_HOME` if set. If it exists, preserve its settings and add the requested repository. This example follows PRs opened by the signed-in GitHub user:
 
 ```json
 {"github":{"repositories":["octocat/hello-world"]}}
@@ -65,7 +65,7 @@ Verify with `"$HOME/.local/bin/flow" --version`. For unattended setup, create `~
 
 Ask the user to run `~/.local/bin/flow pr watch` and `~/.local/bin/flow wakes send` in separate terminals. In the receiving agent session, run `~/.local/bin/flow pr list`. When the PR appears, run `~/.local/bin/flow wakes request 'octocat/hello-world#42'` with the actual PR. The user approves the pairing in the sender terminal.
 
-To install the optional skill, save the [Flow skill file](https://raw.githubusercontent.com/Carmezim/agent-companion-releases/main/skills/flow-pr-wakes/SKILL.md) as `~/.claude/skills/flow-pr-wakes/SKILL.md` for Claude Code or `~/.codex/skills/flow-pr-wakes/SKILL.md` for Codex. Create the directory first. In a new agent session, ask it to use `flow-pr-wakes` for your PR.
+To install the optional skill, save the [Flow skill file](https://raw.githubusercontent.com/Carmezim/agent-companion-releases/main/skills/flow-pr-wakes/SKILL.md) as `~/.claude/skills/flow-pr-wakes/SKILL.md` for Claude Code or `~/.agents/skills/flow-pr-wakes/SKILL.md` for Codex. Create the directory first. In a new agent session, ask it to use `flow-pr-wakes` for your PR.
 
 ## Use Flow to follow pull requests
 
