@@ -2,13 +2,15 @@
 
 Fresh and repeated installs create one launcher and preserve user configuration.
 Checksum failures keep the installed binary. Conflicting launchers are preserved.
-A terminal install reads setup answers when the installer arrives on stdin.
+A zsh terminal executes the README install block and reads interactive setup answers.
+The agent install block succeeds in a noninteractive zsh and leaves setup to the caller.
 An explicit yes starts the watcher, Enter skips it, and a second run keeps the first watcher.
 """
 import hashlib
 import os
 import pathlib
 import pty
+import re
 import select
 import subprocess
 import sys
@@ -39,7 +41,10 @@ class InstallFlow(unittest.TestCase):
         (self.root / "SHA256SUMS").write_text(f"{digest}  {self.archive.name}\n")
         curl = self.root / "curl"
         curl.write_text('''#!/bin/bash
-case "${!#}" in */latest) printf https://github.com/Carmezim/agent-companion-releases/releases/tag/v1.2.3; exit ;; esac
+case "${!#}" in
+  https://raw.githubusercontent.com/Carmezim/agent-companion-releases/main/install-flow.sh)
+    /bin/cat "$FIXTURE/bootstrap"; exit ;;
+  */latest) printf https://github.com/Carmezim/agent-companion-releases/releases/tag/v1.2.3; exit ;; esac
 for arg in "$@"; do
   case "$arg" in */releases/download/v1.2.3/*) asset=${arg##*/} ;; esac
 done
@@ -77,12 +82,19 @@ done
         self.assertIn("already exists", result.stderr)
         self.assertEqual(self.launcher.read_text(), "another program")
 
+    def guide_command(self, heading):
+        section = (ROOT / "README.md").read_text().split(heading + "\n", 1)[1]
+        command = re.search(r"^```sh\n(.*?)\n```$", section, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(command)
+        (self.root / "bootstrap").write_text(self.script)
+        self.env["PATH"] = f"{self.root}:/usr/bin:/bin"
+        return command.group(1)
+
     def run_interactive(self, answers):
-        script = self.root / "bootstrap"
-        script.write_text(self.script)
+        command = self.guide_command("## Install Flow on its own")
         pid, fd = pty.fork()
         if pid == 0:
-            os.execve("/bin/bash", ["/bin/bash", "-c", 'cat "$1" | /bin/bash', "test", str(script)], self.env)
+            os.execve("/bin/zsh", ["zsh", "-dfc", command], self.env)
         try:
             transcript = b""
             deadline = time.monotonic() + 10
@@ -119,6 +131,14 @@ done
     def test_setup_from_piped_installer(self):
         self.run_interactive([(b"Repository for test?", b"octocat/hello-world")])
         self.assertEqual((self.home / "answer").read_text(), "octocat/hello-world\n")
+
+    def test_agent_setup_from_readme(self):
+        command = self.guide_command("### Set up Flow as an agent")
+        result = subprocess.run(["/bin/zsh", "-dfc", command], env=self.env,
+                                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(subprocess.check_output([self.launcher, "--version"], text=True).strip(), "flow 1.2.3")
+        self.assertFalse((self.home / "answer").exists())
 
     def test_background_is_optional_and_repeatable(self):
         config = self.home / ".config/flow/config.json"

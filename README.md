@@ -40,10 +40,32 @@ Before running the installer, use `gh auth status` to check which GitHub account
 To install Flow by itself, run this in your terminal:
 
 ```sh
-(set -o pipefail; curl -fsSL https://raw.githubusercontent.com/Carmezim/agent-companion-releases/main/install-flow.sh | /bin/bash)
+repo=Carmezim/agent-companion-releases
+url="https://raw.githubusercontent.com/$repo/main/install-flow.sh"
+(set -o pipefail; curl -fsSL "$url" | /bin/bash)
 ```
 
-The installer verifies the download and opens setup. If your shell later cannot find `flow`, use `~/.local/bin/flow` or add `~/.local/bin` to your path.
+The installer verifies the download and opens setup. If it offers to add Flow to your zsh path, accepting takes effect in new login shells. In the current shell, run `export PATH="$HOME/.local/bin:$PATH"`, then `flow --version`.
+
+### Set up Flow as an agent
+
+Check `flow --version` and `gh auth status`. On a fresh Mac, when the user asks you to install standalone Flow from an agent shell, run:
+
+```sh
+repo=Carmezim/agent-companion-releases
+url="https://raw.githubusercontent.com/$repo/main/install-flow.sh"
+(set -o pipefail; curl -fsSL "$url" | /bin/bash -s -- --no-setup)
+```
+
+Verify with `"$HOME/.local/bin/flow" --version`. For unattended setup, create `~/.config/flow/config.json` with the requested repositories. Respect `FLOW_CONFIG` or `XDG_CONFIG_HOME` if set. If the file exists, add only the requested repository and preserve its other settings. For example:
+
+```json
+{"github":{"repositories":["octocat/hello-world"]}}
+```
+
+Ask the user to start `flow pr watch` and `flow wakes send` in separate terminals. Once `flow pr list` shows the PR, request the wake from the agent session that will receive it. The user approves the pairing in the sender terminal.
+
+To install the optional skill, save the [Flow skill file](https://raw.githubusercontent.com/Carmezim/agent-companion-releases/main/skills/flow-pr-wakes/SKILL.md) as `~/.claude/skills/flow-pr-wakes/SKILL.md` for Claude Code or `~/.codex/skills/flow-pr-wakes/SKILL.md` for Codex. Create the directory first. In a new agent session, ask it to use `flow-pr-wakes` for your PR.
 
 ## Use Flow to follow pull requests
 
