@@ -42,7 +42,7 @@ Paste this into the agent session working on your PR. Include the PR URL if the 
 ```text
 Set up Flow for my pull request by following this guide:
 https://github.com/Carmezim/agent-companion-releases/blob/main/skills/flow/SKILL.md
-Install Flow if needed, show me the PR it is tracking, and pair this session for wake notices. Tell me what to run in my terminal and where to approve the pairing.
+Install Flow if needed, show me the PR it is tracking, and pair this session for wake notices. Tell me what to run in my terminal and what to approve if Flow asks. When the first notice reaches you, verify it and tell me its ID, the PR, the head commit and what changed.
 ```
 
 To reuse the skill in future sessions, save [the Flow skill](https://raw.githubusercontent.com/Carmezim/agent-companion-releases/main/skills/flow/SKILL.md) as `~/.agents/skills/flow/SKILL.md` for Codex or `~/.claude/skills/flow/SKILL.md` for Claude Code. Create the directory first, then start a new session.

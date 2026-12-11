@@ -35,8 +35,14 @@ Run `flow pr show 'octocat/hello-world#42' --json --wait 30` with the assigned P
 
 ## Receive wakes in this session
 
-1. Once the PR read is fresh and the PR is open, use the sender already running for this state directory, or ask the user to start `flow wakes send` in a second terminal. If the sender first lists saved pairings, have the user check every destination before accepting the list. It then shows individual requests. Claude Code needs a reachable session inbox. Codex needs a shared app server that knows this session. Pi users run `flow setup pi` in their terminal, then `/reload` and `/flow-wakes` in Pi. Antigravity has no wake receiver.
-2. From this agent session, run `flow wakes request 'octocat/hello-world#42'` with the actual PR. Tell the user which PR and session to confirm in the sender. **Assigned** means the pairing succeeded. Existing failures form the baseline. A later qualifying change can wake the session once it is idle.
-3. When a notice arrives, run the supplied `flow notice verify NOTICE-ID` command in this same session. On exit 0, use the returned PR, head and change to resume the assigned work. A verified notice resumes the work the user authorized. Pushing and merging still require their usual authorization. If verification fails, report the diagnostic and leave the PR alone.
+Use the sender already running for this state directory. If there is none, have the user start `flow wakes send` in a second terminal. For automatic pairing, check `flow help wakes` first. If it lists `--auto-assign` and the user wants Flow to accept requests from local agents, have them run `flow wakes send --auto-assign`. Flow resumes a saved destination when it still identifies the same GitHub PR. For an unassigned, open PR with fresh data and one requesting session, Flow applies the destination automatically. If sessions compete, the PR identity changes, or an old assignment has no saved PR ID, follow the instruction in the sender. A sender started without the option asks the user to confirm each destination.
 
-To stop delivery for this PR, have the user enter `revoke OWNER/REPO#NUMBER` in the sender.
+Claude Code needs a reachable session inbox. Codex needs a shared app server that knows the current thread. Pi users run `flow setup pi` in their terminal, then `/reload` and `/flow-wakes` in Pi. Antigravity users can read the PR with `flow pr show`.
+
+From the session working on the PR, run `flow wakes request 'octocat/hello-world#42'` with the actual PR. In manual mode, have the user check the PR and session ID in the sender before entering `y`. On startup, check every saved PR and session before approving the list. One `y` enables them all. `Assigned` or `Auto-assigned` means the session is paired. Existing failures form the baseline. A later qualifying change triggers a notice once the session is idle.
+
+## Confirm a wake arrived
+
+The sender prints `wake queued:` for Codex or `wake posted:` for Claude and Pi, followed by the PR, destination and notice ID. `wake deferred:` means delivery is delayed and may include a reason. A preview from `flow wakes show` says `would wake`.
+
+Look for `[Flow]: Automated Notice` in Codex or Claude Code. Pi displays `[Flow] Automated PR notice.` In the receiving session, run the `flow notice verify NOTICE-ID` command from that message. When it exits 0, report the notice ID, PR, head commit and what changed. Then resume the work the user authorized. Pushing and merging still require their usual authorization. If verification fails, report the diagnostic and leave the PR alone. The user can stop notices for one PR by entering `revoke OWNER/REPO#NUMBER` in the sender.
