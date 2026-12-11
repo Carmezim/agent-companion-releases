@@ -33,11 +33,25 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ## Install Flow on its own
 
-Flow watches GitHub pull requests and can notify the local agent working on one. It runs on Apple Silicon with macOS 13 or later. If you installed Agent Companion, Flow is already included. Run `flow --version`. Wakes require Flow 0.13.0 or later. For an older Companion copy, run `agents --update`, then continue to setup. If the installer kept another program named `flow`, use the path it printed for Companion’s copy.
+Flow watches your GitHub pull requests and can wake the local agent working on a PR when something needs attention. You can use it on an Apple Silicon Mac running macOS 13 or later, with or without Agent Companion.
 
-Before running the installer, use `gh auth status` to check which GitHub account is signed in. That account needs read access to the repository. If you need GitHub CLI, install it and run `gh auth login`. [Get GitHub CLI](https://cli.github.com/)
+### Set up Flow as an agent
 
-To install Flow by itself, run this in your terminal:
+Paste this into the agent session working on your PR. Include the PR URL if the agent doesn’t already know it.
+
+```text
+Set up Flow for my pull request by following this guide:
+https://github.com/Carmezim/agent-companion-releases/blob/main/skills/flow/SKILL.md
+Install Flow if needed, show me the PR it is tracking, and pair this session for wake notices. Tell me what to run in my terminal and where to approve the pairing.
+```
+
+To reuse the skill in future sessions, save [the Flow skill](https://raw.githubusercontent.com/Carmezim/agent-companion-releases/main/skills/flow/SKILL.md) as `~/.agents/skills/flow/SKILL.md` for Codex or `~/.claude/skills/flow/SKILL.md` for Claude Code. Create the directory first, then start a new session.
+
+### Install from your terminal
+
+If you use Agent Companion, Flow is included. Run `flow --version`. For wakes you need 0.13.0 or later. Run `agents --update` to update an older copy. If another program owns the name `flow`, use the path the Companion installer printed.
+
+For a standalone install, check `gh auth status` first. The signed-in account needs read access to the repository. If needed, [install GitHub CLI](https://cli.github.com/) and run `gh auth login`. Then paste this block into bash or zsh:
 
 ```sh
 repo=Carmezim/agent-companion-releases
@@ -45,50 +59,28 @@ url="https://raw.githubusercontent.com/$repo/main/install-flow.sh"
 (set -o pipefail; curl -fsSL "$url" | /bin/bash)
 ```
 
-The installer verifies the download and opens setup. If it offers to add Flow to your zsh path, accepting takes effect in new login shells. In the current shell, run `export PATH="$HOME/.local/bin:$PATH"`, then `flow --version`.
-
-### Set up Flow as an agent
-
-Check `flow --version` or `"$HOME/.local/bin/flow" --version`, then `gh auth status`. On a fresh Mac, when the user asks you to install standalone Flow from an agent shell, run:
-
-```sh
-repo=Carmezim/agent-companion-releases
-url="https://raw.githubusercontent.com/$repo/main/install-flow.sh"
-(set -o pipefail; curl -fsSL "$url" | /bin/bash -s -- --no-setup)
-```
-
-Verify with `"$HOME/.local/bin/flow" --version`. For unattended setup, create `~/.config/flow/config.json` with the requested repositories. Respect `FLOW_CONFIG` or `XDG_CONFIG_HOME` if set. If it exists, preserve its settings and add the requested repository. This example follows PRs opened by the signed-in GitHub user:
-
-```json
-{"github":{"repositories":["octocat/hello-world"]}}
-```
-
-Ask the user to run `~/.local/bin/flow pr watch` and `~/.local/bin/flow wakes send` in separate terminals. In the receiving agent session, run `~/.local/bin/flow pr list`. When the PR appears, run `~/.local/bin/flow wakes request 'octocat/hello-world#42'` with the actual PR. The user approves the pairing in the sender terminal.
-
-To install the optional skill, save the [Flow skill file](https://raw.githubusercontent.com/Carmezim/agent-companion-releases/main/skills/flow-pr-wakes/SKILL.md) as `~/.claude/skills/flow-pr-wakes/SKILL.md` for Claude Code or `~/.agents/skills/flow-pr-wakes/SKILL.md` for Codex. Create the directory first. In a new agent session, ask it to use `flow-pr-wakes` for your PR.
+The installer verifies the download and opens setup. If it offers to update your zsh path, the change takes effect in new login shells. To use Flow in the current shell, run `export PATH="$HOME/.local/bin:$PATH"`, then `flow --version`.
 
 ## Use Flow to follow pull requests
 
-1. If the installer opened setup, continue there. Otherwise run `flow setup`. Paste your repository URL. Press Enter after the last repository. Accept the suggested author and 15-second refresh interval, or choose **2** to change them. Enter **y** to save.
-2. Start one watcher. Choose **y** if the standalone installer offers to start it in the background. Otherwise run `flow pr watch` and leave that terminal open.
-3. In another terminal, run `flow pr list`. When your open PR appears, Flow is tracking it. If the list is empty, run `flow setup`. It shows the saved repositories and the configuration file to edit. Check the repository and author in that file.
+1. In setup, paste a repository URL. Press Enter after the last repository. Accept the suggested PR author and 15-second refresh interval, or choose **2** to change them. Enter **y** to save. You can reopen setup with `flow setup`.
+2. Start one watcher. Accept the installer’s offer to start it in the background, or run `flow pr watch` in a terminal and leave it open.
+3. In another terminal, run `flow pr list`. Your open PR should appear after the watcher’s first successful pass. If it’s missing, check the configured repository and author with `flow setup`. To track a different set while keeping your existing PR history, use a separate config and state directory as described in the [Flow skill](https://github.com/Carmezim/agent-companion-releases/blob/main/skills/flow/SKILL.md#install-and-configure).
 
-To return to the installer’s background watcher, run `screen -r flow-pr`. Press Ctrl+A, then D to leave it running. Press Ctrl+C to stop it. Start it again after you log in to a new macOS session.
+If the installer started a background watcher, use `screen -r flow-pr` to see it. Press Ctrl+A, then D to leave it running, or Ctrl+C to stop it. Start it again after your next macOS login.
 
 ### Wake an agent for one pull request
 
-Keep the watcher running. It reads GitHub. A second command, `flow wakes send`, delivers notices to the sessions you approve.
+Keep the watcher running. It reads GitHub. A second process, the sender, delivers notices to the agent you pair with each PR.
 
-Claude needs a reachable session inbox. Codex needs a reachable shared app server that knows the session. For Pi, run `flow setup pi` in your terminal, then `/reload` and `/flow-wakes` in Pi. Antigravity CLI currently has no wake receiver.
+1. **In a second terminal**, run `flow wakes send` after the watcher’s first successful pass, or use the sender you already have open. If the sender lists saved pairings, review every PR and session before entering **y**. If one is wrong, press Enter to exit. Run `flow wakes show`, accept the list for preview, enter `revoke OWNER/REPO#NUMBER` for the unwanted pairing, then `quit`. Restart the sender.
+2. **In the agent session**, ask the agent to request the PR it is working on. For example, `flow wakes request 'octocat/hello-world#42'`. Claude Code needs a reachable session inbox. Codex needs a shared app server that knows the session. For Pi, run `flow setup pi` in your terminal, then `/reload` and `/flow-wakes` in Pi. Antigravity has no wake receiver.
+3. **In the sender terminal**, check the PR and session on the request, then enter **y**. **Assigned** means they’re paired. Flow uses the PR’s current state as its starting point.
+4. **When a new change needs attention**, such as a newly failed check, Flow waits for the agent to be idle and sends a notice. The agent runs the supplied `flow notice verify NOTICE-ID` command in that same session. A successful result names the PR, head commit and change the agent can act on.
 
-1. **In a second terminal**, run `flow wakes send` and leave it open. If it lists saved assignments, check **every** PR and session before entering **y**. Press Enter to exit if any destination is wrong. To change the list, run `flow wakes show`, accept the saved list for preview, enter `revoke OWNER/REPO#NUMBER` for the unwanted PR, then enter `quit` and start the sender again.
-2. **In the agent session working on the PR**, ask the agent to run `flow wakes request OWNER/REPO#NUMBER` with its own PR, for example `flow wakes request 'octocat/hello-world#42'`.
-3. **In the sender terminal**, check that the request names the intended PR and session. Enter **y**. The **Assigned** line confirms the pairing. Flow takes the current PR as its starting point. A check that already failed at assignment does not trigger a notice.
-4. **When a new check fails or another supported change occurs**, Flow waits for the assigned agent to be idle. The notice gives the agent a command, `flow notice verify NOTICE-ID`. Before acting, the agent runs that command in the session that received the notice. On success it prints JSON identifying the PR, its head commit and the change that still applies.
+To stop notices for one PR, enter `revoke OWNER/REPO#NUMBER` in the sender. To stop the sender, enter `quit`. The watcher keeps running.
 
-Enter `revoke OWNER/REPO#NUMBER` in the sender to stop notices for one PR. Enter `quit` to stop the sender. The watcher continues to refresh your PRs.
-
-**Updating Flow.** Rerun the standalone installer, or run `agents --update` for the Companion copy. Your repositories, PR history and saved assignments carry over. Stop and restart the watcher and sender to run the new version. Check the saved destinations when the sender starts.
+To update Flow, rerun the standalone installer or use `agents --update` for the Companion copy. Restart the watcher and sender afterward. Your repositories, PR history and saved pairings carry over.
 
 ## Open a view
 
