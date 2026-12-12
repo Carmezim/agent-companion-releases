@@ -235,7 +235,7 @@ handoff says **Backgrounded**, instead of animating an old working observation.
 
 The header counts **All**, **Needs you**, **Working** and **To review**. Click a
 count or press `1`–`4` in Sessions to filter. `:show-all` clears search and status
-filters. A separate count identifies requests whose resolution is unconfirmed.
+filters. Click the unconfirmed-request count or press `5` to find the sessions with those requests.
 Session rows keep provider, path and activity age together; full messages and
 run duration are in Details. Pending input appears before long work messages.
 
