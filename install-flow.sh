@@ -5,6 +5,69 @@ set -o pipefail
 
 fail() { printf 'Flow install: %s\n' "$*" >&2; exit 1; }
 
+activate_flow() {
+    # This lock is shared with Flow's release installer. Hold it only for
+    # activation, with the identity recorded before the download started.
+    /usr/bin/perl -MFcntl=:DEFAULT,:flock,:mode -e '
+      my ($root, $binary, $launcher, $staged, $before) = @ARGV;
+      my @root_info = lstat($root);
+      die "Flow install: The installation directory changed. Retry.\n"
+        unless @root_info && S_ISDIR($root_info[2]) && $root_info[4] == $>;
+      my $path = "$root/.flow-install.lock";
+      my $lock;
+      my $owns_name = 0;
+      sub valid_lock {
+        my ($info) = @_;
+        return @$info && S_ISREG($info->[2]) && $info->[3] == 1 &&
+          $info->[4] == $> && $info->[7] == 0 && !($info->[2] & 0022);
+      }
+      sub owns_path {
+        my ($lock, $path) = @_;
+        my @opened = stat($lock);
+        my @named = lstat($path);
+        return valid_lock(\@opened) && valid_lock(\@named) &&
+          $opened[0] == $named[0] && $opened[1] == $named[1];
+      }
+      END {
+        # Keep the descriptor and its lock open while removing this name.
+        if ($owns_name && owns_path($lock, $path)) {
+          unlink($path) or warn "Flow install: Cannot remove the installation lock: $!\n";
+        }
+      }
+      sysopen($lock, $path, O_RDWR | O_CREAT | O_NOFOLLOW | O_NONBLOCK, 0600)
+        or die "Flow install: Cannot open the installation lock: $!\n";
+      unless (flock($lock, LOCK_EX | LOCK_NB)) {
+        die "Flow install: Another installation is running. Retry when it finishes.\n"
+          if $!{EWOULDBLOCK} || $!{EAGAIN};
+        die "Flow install: Cannot lock the installation: $!\n";
+      }
+      die "Flow install: The installation lock changed or is invalid.\n" unless owns_path($lock, $path);
+      $owns_name = 1;
+      my @active = lstat($binary);
+      die "Flow install: Cannot inspect the active binary: $!\n" unless @active || $!{ENOENT};
+      die "Flow install: Unexpected file at $binary.\n"
+        if @active && (!S_ISREG($active[2]) || $active[4] != $>);
+      my $identity = @active ? join(":", @active[0, 1, 7, 9, 10]) : "absent";
+      die "Flow install: The installation changed during download. Retry.\n" if $identity ne $before;
+      my @command = lstat($launcher);
+      my $created = 0;
+      if (@command) {
+        die "Flow install: The launcher changed during download. Retry.\n"
+          unless S_ISLNK($command[2]) && (readlink($launcher) // "") eq $binary;
+      } else {
+        die "Flow install: Cannot inspect the launcher: $!\n" unless $!{ENOENT};
+        die "Flow install: Found a binary without its launcher. Inspect $binary before retrying.\n" if @active;
+        symlink($binary, $launcher) or die "Flow install: Cannot create $launcher: $!\n";
+        $created = 1;
+      }
+      unless (rename($staged, $binary)) {
+        my $reason = "$!";
+        unlink($launcher) if $created && (readlink($launcher) // "") eq $binary;
+        die "Flow install: Could not replace the binary: $reason\n";
+      }
+    ' "$@"
+}
+
 screen_watcher_exists() {
     local sessions
     sessions=$(/usr/bin/screen -ls 2>/dev/null || :)
@@ -58,6 +121,8 @@ main() {
     fi
     /bin/mkdir -p "$root" "$bin"
     if [[ -L $binary || ( -e $binary && ( ! -f $binary || ! -O $binary ) ) ]]; then fail "Unexpected file at $binary."; fi
+    local before=absent
+    if [[ -e $binary ]]; then before=$(/usr/bin/stat -Lf '%d:%i:%z:%m:%c' "$binary"); fi
     # A single stable launcher handles both first installs and atomic upgrades.
     # Only a binary in this installer's dedicated directory can be replaced.
     stage=$(/usr/bin/mktemp -d "$root/.install.XXXXXXXX")
@@ -82,12 +147,8 @@ main() {
     local version
     version=$("$stage/flow" --version) || fail 'The downloaded binary could not start.'
     [[ $version == "flow ${tag#v} "* || $version == "flow ${tag#v}" ]] || fail 'The binary version differs from the release.'
-    if [[ ! -L $launcher ]]; then
-        [[ ! -e $binary ]] || fail "Found a different $binary without its launcher. Inspect it before retrying."
-        /bin/ln -s "$binary" "$launcher" || [[ -L $launcher && $(/usr/bin/readlink "$launcher") == "$binary" ]] || fail "Could not create $launcher."
-    fi
     # A retry recognizes our own launcher even if the first install stopped before the rename.
-    /bin/mv -f "$stage/flow" "$binary"
+    activate_flow "$root" "$binary" "$launcher" "$stage/flow" "$before"
     printf 'Installed %s\n' "$version"
     local command=flow interactive=false
     if [[ ${1:-} != --no-setup && -t 1 && -t 2 ]] && /usr/bin/perl -MPOSIX -e 'exit((POSIX::tcgetpgrp(1) // -1) == getpgrp(0) ? 0 : 1)' && ( : </dev/tty ) 2>/dev/null; then interactive=true; fi

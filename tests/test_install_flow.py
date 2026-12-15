@@ -1,11 +1,15 @@
 """Test the standalone bootstrap with a temporary home and a fixture release.
 
-Fresh and repeated installs create one launcher and preserve user configuration.
-Checksum failures keep the installed binary. Conflicting launchers are preserved.
-A zsh terminal executes the README install block and reads interactive setup answers.
-The README agent prompt points to the Flow skill, whose install block succeeds in a noninteractive zsh and leaves setup to the caller.
-An explicit yes starts the watcher, Enter skips it, and a second run keeps the first watcher.
+Test map:
+- test_fresh_repeat_and_failed_update creates one launcher, preserves settings and rejects a bad checksum.
+- test_conflicting_launcher preserves a launcher owned by another installation.
+- test_late_download_keeps_newer_binary prevents an in-flight download from replacing another update.
+- test_activation_uses_shared_flow_lock refuses activation while another installer holds the Flow lock and succeeds on retry.
+- test_setup_from_piped_installer reads setup answers from a zsh terminal using the README install block.
+- test_agent_setup_from_readme uses the Flow skill's noninteractive install block and leaves setup to the caller.
+- test_background_is_optional_and_repeatable starts the watcher with explicit consent and reuses an existing watcher.
 """
+import fcntl
 import hashlib
 import os
 import pathlib
@@ -48,6 +52,9 @@ case "${!#}" in
 for arg in "$@"; do
   case "$arg" in */releases/download/v1.2.3/*) asset=${arg##*/} ;; esac
 done
+if [[ $asset == flow-macos-arm64.tar.gz && -n "${FIXTURE_REPLACE_ACTIVE_FLOW:-}" ]]; then
+  /bin/mv -f "$FIXTURE_REPLACE_ACTIVE_FLOW" "$HOME/.local/share/flow-standalone/flow"
+fi
 /bin/cp "$FIXTURE/$asset" "${!#}"
 ''')
         curl.chmod(0o755)
@@ -81,6 +88,38 @@ done
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("already exists", result.stderr)
         self.assertEqual(self.launcher.read_text(), "another program")
+
+    def test_late_download_keeps_newer_binary(self):
+        installed = self.install()
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+        target = self.launcher.readlink()
+        newer = self.root / "winning update"
+        newer.write_text('#!/bin/bash\necho "flow 1.2.4"\n')
+        newer.chmod(0o755)
+        self.env["FIXTURE_REPLACE_ACTIVE_FLOW"] = str(newer)
+        late = self.install()
+        self.assertNotEqual(late.returncode, 0)
+        self.assertIn("installation changed", late.stderr)
+        self.assertEqual(self.launcher.readlink(), target)
+        self.assertEqual(subprocess.check_output([self.launcher, "--version"], text=True).strip(), "flow 1.2.4")
+        self.assertEqual(list(target.parent.iterdir()), [target])
+
+    def test_activation_uses_shared_flow_lock(self):
+        first = self.install()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        active = self.launcher.readlink()
+        inode = active.stat().st_ino
+        lock = active.parent / ".flow-install.lock"
+        with lock.open("wb") as held:
+            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            blocked = self.install()
+            self.assertNotEqual(blocked.returncode, 0)
+            self.assertIn("Another installation is running", blocked.stderr)
+            self.assertEqual(lock.stat().st_ino, os.fstat(held.fileno()).st_ino)
+            self.assertEqual(active.stat().st_ino, inode)
+        retried = self.install()
+        self.assertEqual(retried.returncode, 0, retried.stderr)
+        self.assertFalse(lock.exists())
 
     def guide_command(self, heading, source="README.md"):
         section = (ROOT / source).read_text().split(heading + "\n", 1)[1]
