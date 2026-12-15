@@ -73,14 +73,14 @@ If the installer started a background watcher, use `screen -r flow-pr` to see it
 
 Keep the watcher running. It reads GitHub. A second process, the sender, delivers notices to the agent you pair with each PR.
 
-1. **In a second terminal**, run `flow wakes send` after the watcher’s first successful pass, or use the sender you already have open. If the sender lists saved pairings, review every PR and session before entering **y**. If one is wrong, press Enter to exit. Run `flow wakes show`, accept the list for preview, enter `revoke OWNER/REPO#NUMBER` for the unwanted pairing, then `quit`. Restart the sender.
+1. **In a second terminal**, run `flow wakes send --panel` if you use Agent Companion 0.15.0 or later. Run `flow wakes send` for terminal-only decisions. Start the sender after the watcher’s first successful pass. If it lists saved pairings, review every PR and session before entering **y**. If one is wrong, press Enter to exit. Run `flow wakes show`, accept the list for preview, enter `revoke OWNER/REPO#NUMBER` for the unwanted pairing, then `quit`. Restart the sender.
 2. **In the agent session**, ask the agent to request the PR it is working on. For example, `flow wakes request 'octocat/hello-world#42'`. Claude Code needs a reachable session inbox. Codex needs a shared app server that knows the session. For Pi, run `flow setup pi` in your terminal, then `/reload` and `/flow-wakes` in Pi. Antigravity has no wake receiver.
-3. **In the sender terminal**, check the PR and session on the request, then enter **y**. **Assigned** means they’re paired. Flow uses the PR’s current state as its starting point.
-4. **When a new change needs attention**, such as a newly failed check, Flow waits for the agent to be idle and sends a notice. The agent runs the supplied `flow notice verify NOTICE-ID` command in that same session. A successful result names the PR, head commit and change the agent can act on.
+3. **Review any pending request.** In panel mode, Flow pairs the requesting session when it is the only verified match for the open PR. For a request that needs your decision, select the session under **Needs your input** and choose **Grant wakes** or **Deny wakes**. If that session has left the list, expand **Flow requests outside the session list** in Details. You can also review the request and answer in the sender. **Assigned** means Flow paired the session and took the PR’s current state as its starting point.
+4. **When a new change needs attention**, such as a newly failed check, Flow sends a notice. On 0.15.0 and later, Codex and Pi can queue it during a running turn and handle it after the turn finishes. Claude Code uses its idle inbox route. The agent runs the supplied `flow notice verify NOTICE-ID` command in that same session. A successful result names the PR, head commit and change the agent can act on.
 
 To stop notices for one PR, enter `revoke OWNER/REPO#NUMBER` in the sender. To stop the sender, enter `quit`. The watcher keeps running.
 
-To update Flow, rerun the standalone installer or use `agents --update` for the Companion copy. Restart the watcher and sender afterward. Your repositories, PR history and saved pairings carry over.
+To update Flow, rerun the standalone installer or use `agents --update` for the Companion copy. Restart the watcher and sender afterward. Your repositories, PR history and saved pairings carry over. If you receive wakes in Pi, rerun `flow setup pi`, then `/reload` and `/flow-wakes` in Pi to load the updated wake receiver.
 
 ## Open a view
 
