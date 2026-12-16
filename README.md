@@ -80,7 +80,9 @@ Keep the watcher running. It reads GitHub. A second process, the sender, deliver
 
 To stop notices for one PR, enter `revoke OWNER/REPO#NUMBER` in the sender. To stop the sender, enter `quit`. The watcher keeps running.
 
-To update Flow, rerun the standalone installer or use `agents --update` for the Companion copy. Restart the watcher and sender afterward. Your repositories, PR history and saved pairings carry over. If you receive wakes in Pi, rerun `flow setup pi`, then `/reload` and `/flow-wakes` in Pi to load the updated wake receiver.
+From Flow 0.16.0 onward, run `flow update` to install the latest release. If Companion installed Flow, the command updates both together. To upgrade from an earlier version, rerun the standalone installer or use `agents --update` for the Companion copy.
+
+Restart the watcher and sender afterward. Your repositories, PR history and saved pairings carry over. Use `:reload` to load the updated Companion panel in an open pane. If you receive wakes in Pi, rerun `flow setup pi`, then `/reload` and `/flow-wakes` in Pi to load the updated wake receiver.
 
 ## Open a view
 
