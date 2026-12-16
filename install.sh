@@ -8,14 +8,29 @@ if [[ -n "${AGENT_COMPANION_HOME:-}" ]]; then
 fi
 directory=
 runtime_only=0
+bundled_flow=0
+standalone_flow=0
 for argument in "$@"; do
   case "$argument" in
-    --runtime-only) [[ $runtime_only -eq 0 ]] || exit 2; runtime_only=1 ;;
+    --runtime-only|--bundled-flow)
+      [[ $runtime_only -eq 0 ]] || exit 2
+      runtime_only=1
+      [[ "$argument" != --bundled-flow ]] || bundled_flow=1
+      ;;
+    --standalone-flow) [[ $standalone_flow -eq 0 ]] || exit 2; standalone_flow=1 ;;
     --from-directory=*) [[ -z "$directory" ]] || exit 2; directory="${argument#*=}" ;;
     *) printf 'Usage: bash install.sh [--from-directory=/ABSOLUTE/RELEASE_DIRECTORY] [--runtime-only]\n' >&2; exit 2 ;;
   esac
 done
-if [[ "$(/usr/bin/uname -s)" != Darwin || "$(/usr/bin/uname -m)" != arm64 ]]; then
+if [[ $standalone_flow -eq 1 && ( $runtime_only -ne 0 || "$directory" != /* ) ]]; then
+  printf 'Standalone Flow updates require an absolute release directory.\n' >&2; exit 2
+fi
+arch="$(/usr/bin/uname -m)"
+if [[ "$arch" != arm64 && $standalone_flow -eq 1 ]] &&
+   [[ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" == 1 ]]; then
+  arch=arm64
+fi
+if [[ "$(/usr/bin/uname -s)" != Darwin || "$arch" != arm64 ]]; then
   printf 'This release requires Apple Silicon macOS 13 or later.\n' >&2
   exit 1
 fi
@@ -28,14 +43,26 @@ data_root="${XDG_DATA_HOME:-${HOME:+$HOME/.local/share}}"
 bin_root="$HOME/.local/bin"
 releases="$data_root/agent-companion-releases"
 current="$data_root/agent-companion-current"
-for path in "$data_root" "$bin_root" "$releases"; do
-  if [[ -L "$path" || ( -e "$path" && ! -d "$path" ) ]]; then
-    printf 'Expected an owned directory: %s\n' "$path" >&2; exit 1
-  fi
-  mkdir -p "$path"
-  if [[ ! -O "$path" ]]; then printf 'Directory is not owned by you: %s\n' "$path" >&2; exit 1; fi
-done
-install_lock="$data_root/.agent-companion-install.lock"
+standalone_paths_match() {
+  [[ -d "$flow_root" && -O "$flow_root" && ! -L "$flow_root" &&
+     -f "$flow_binary" && -O "$flow_binary" && -x "$flow_binary" && ! -L "$flow_binary" &&
+     -L "$bin_root/flow" && "$(/usr/bin/readlink "$bin_root/flow")" == "$flow_binary" ]]
+}
+if [[ $standalone_flow -eq 1 ]]; then
+  flow_root="$HOME/.local/share/flow-standalone"
+  flow_binary="$flow_root/flow"
+  standalone_paths_match || { printf 'Could not verify the standalone Flow installation.\n' >&2; exit 1; }
+  install_lock="$flow_root/.flow-install.lock"
+else
+  for path in "$data_root" "$bin_root" "$releases"; do
+    if [[ -L "$path" || ( -e "$path" && ! -d "$path" ) ]]; then
+      printf 'Expected an owned directory: %s\n' "$path" >&2; exit 1
+    fi
+    mkdir -p "$path"
+    if [[ ! -O "$path" ]]; then printf 'Directory is not owned by you: %s\n' "$path" >&2; exit 1; fi
+  done
+  install_lock="$data_root/.agent-companion-install.lock"
+fi
 if [[ -d "$install_lock" && ! -L "$install_lock" ]]; then
   printf 'A legacy installation lock remains at %s. Once no installer is running, remove that empty directory with rmdir and retry.\n' "$install_lock" >&2
   exit 1
@@ -87,6 +114,92 @@ trap 'interrupted_installation 129' HUP
 trap 'interrupted_installation 130' INT
 trap 'interrupted_installation 143' TERM
 trap 'installation_lock release' EXIT
+
+check_flow_fingerprint() {
+  local initial="$1" binary="$2"
+  if [[ -n "$initial" && "$(/usr/bin/stat -Lf '%d:%i:%z:%m:%c' "$binary")" != "$initial" ]]; then
+    printf 'The active Flow installation changed. Run flow update again.\n' >&2; exit 1
+  fi
+}
+
+flow_version() {
+  local version
+  local version_pattern='[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}'
+  if ! version="$(/usr/bin/perl -e 'alarm 15; exec @ARGV or die "$!\n"' "$1" --version)"; then
+    printf 'The downloaded Flow binary could not start.\n' >&2; exit 1
+  fi
+  if [[ ! "$version" =~ ^flow[[:space:]]($version_pattern)([[:space:]]|$) ]]; then
+    printf 'Could not verify the downloaded Flow version.\n' >&2; exit 1
+  fi
+  if [[ -n "${AGENT_COMPANION_UPDATE_FLOW_TAG:-}" && "v${BASH_REMATCH[1]}" != "$AGENT_COMPANION_UPDATE_FLOW_TAG" ]]; then
+    printf 'The downloaded Flow binary reports a version different from %s.\n' "$AGENT_COMPANION_UPDATE_FLOW_TAG" >&2; exit 1
+  fi
+  printf '%s\n' "$version"
+}
+
+verify_archive() {
+  if [[ -n "$directory" ]]; then
+    [[ "$directory" == /* ]] || { printf 'Release directory must be absolute.\n' >&2; exit 2; }
+    cp "$directory/$archive" "$directory/SHA256SUMS" "$stage/"
+  else
+    url=https://github.com/Carmezim/agent-companion-releases/releases/latest/download
+    for asset in "$archive" SHA256SUMS; do
+      /usr/bin/curl --fail --location --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 180 --max-filesize 67108864 \
+        "$url/$asset" --output "$stage/$asset"
+    done
+  fi
+  expected="$(/usr/bin/awk -v name="$archive" '$2 == name { print $1 }' "$stage/SHA256SUMS")"
+  [[ ${#expected} -eq 64 && "$expected" != *[^0-9a-f]* ]] || { printf 'Invalid release checksum.\n' >&2; exit 1; }
+  actual="$(/usr/bin/shasum -a 256 "$stage/$archive")"
+  [[ "${actual%% *}" == "$expected" ]] || { printf 'Release checksum mismatch.\n' >&2; exit 1; }
+  [[ "$(/usr/bin/stat -f %z "$stage/$archive")" -le 67108864 ]] || { printf 'Release archive is too large.\n' >&2; exit 1; }
+  # Bound decompression before tar interprets headers or writes any runtime file.
+  /usr/bin/gzip -dc "$stage/$archive" | /usr/bin/perl -e '
+    my $total = 0;
+    while (1) {
+      my $count = sysread(STDIN, my $chunk, 65536);
+      die "Archive read failed\n" unless defined $count;
+      last if $count == 0;
+      $total += $count;
+      die "Expanded archive is too large\n" if $total > 111149056;
+      print STDOUT $chunk or die "Archive write failed\n";
+    }
+  ' > "$stage/archive.tar"
+}
+
+flow_before="${AGENT_COMPANION_UPDATE_FLOW_ID:-}"
+if [[ $standalone_flow -eq 1 ]]; then
+  standalone_paths_match || { printf 'Could not verify the standalone Flow installation.\n' >&2; exit 1; }
+  if [[ -z "$flow_before" ]]; then
+    flow_before="$(/usr/bin/stat -Lf '%d:%i:%z:%m:%c' "$flow_binary")"
+  fi
+  check_flow_fingerprint "$flow_before" "$flow_binary"
+  stage="$(/usr/bin/mktemp -d "$flow_root/.flow-update.XXXXXX")"
+  trap '/bin/rm -rf -- "$stage"; installation_lock release' EXIT
+  archive=flow-macos-arm64.tar.gz
+  verify_archive
+  /usr/bin/tar -tf "$stage/archive.tar" | /usr/bin/awk '
+    NR != 1 || $0 != "flow" { exit 1 }
+    END { if (NR != 1) exit 1 }
+  ' || { printf 'Unexpected standalone Flow archive contents.\n' >&2; exit 1; }
+  LC_ALL=C /usr/bin/tar -tvf "$stage/archive.tar" --numeric-owner | /usr/bin/awk '
+    substr($0,1,1) != "-" || $5 !~ /^[0-9]+$/ || $5 == 0 || $5 > 33554432 { exit 1 }
+    END { if (NR != 1) exit 1 }
+  ' || { printf 'Flow archive contains links, special files or an invalid file size.\n' >&2; exit 1; }
+  /usr/bin/tar -xOf "$stage/archive.tar" flow > "$stage/flow"
+  /bin/chmod 755 "$stage/flow"
+  version="$(flow_version "$stage/flow")"
+  standalone_paths_match || { printf 'The standalone Flow installation changed.\n' >&2; exit 1; }
+  check_flow_fingerprint "$flow_before" "$flow_binary"
+  /usr/bin/perl -e '
+    my ($staged, $active) = @ARGV;
+    rename($staged, $active) or die "Could not replace the standalone Flow binary: $!\n";
+  ' "$stage/flow" "$flow_binary"
+  printf 'Updated %s\n' "$version"
+  exit 0
+fi
+
+check_flow_fingerprint "$flow_before" "$current/bin/flow"
 if [[ -e "$current" && ! -L "$current" ]]; then
   printf 'Current release path is occupied: %s\n' "$current" >&2; exit 1
 fi
@@ -128,20 +241,7 @@ cleanup() {
 trap cleanup EXIT
 # The target installer owns this release’s six-file archive layout.
 archive=agent-companion-runtime-macos-arm64.tar.gz
-if [[ -n "$directory" ]]; then
-  [[ "$directory" == /* ]] || { printf 'Release directory must be absolute.\n' >&2; exit 2; }
-  cp "$directory/$archive" "$directory/SHA256SUMS" "$stage/"
-else
-  url=https://github.com/Carmezim/agent-companion-releases/releases/latest/download
-  for asset in "$archive" SHA256SUMS; do
-    /usr/bin/curl --fail --location --proto '=https' --tlsv1.2 --connect-timeout 15 --max-time 180 --max-filesize 67108864 \
-      "$url/$asset" --output "$stage/$asset"
-  done
-fi
-expected="$(/usr/bin/awk -v name="$archive" '$2 == name { print $1 }' "$stage/SHA256SUMS")"
-[[ ${#expected} -eq 64 && "$expected" != *[^0-9a-f]* ]] || { printf 'Invalid release checksum.\n' >&2; exit 1; }
-actual="$(/usr/bin/shasum -a 256 "$stage/$archive")"
-[[ "${actual%% *}" == "$expected" ]] || { printf 'Release checksum mismatch.\n' >&2; exit 1; }
+verify_archive
 cat > "$stage/expected-files" <<'FILES'
 bin/agent-companion
 bin/agent-companion-tui
@@ -150,19 +250,6 @@ install-receipt.json
 scripts/agents
 scripts/terminal-workspace
 FILES
-[[ "$(/usr/bin/stat -f %z "$stage/$archive")" -le 67108864 ]] || { printf 'Release archive is too large.\n' >&2; exit 1; }
-# Bound decompression before tar interprets headers or writes any runtime file.
-/usr/bin/gzip -dc "$stage/$archive" | /usr/bin/perl -e '
-  my $total = 0;
-  while (1) {
-    my $count = sysread(STDIN, my $chunk, 65536);
-    die "Archive read failed\n" unless defined $count;
-    last if $count == 0;
-    $total += $count;
-    die "Expanded archive is too large\n" if $total > 111149056;
-    print STDOUT $chunk or die "Archive write failed\n";
-  }
-' > "$stage/archive.tar"
 /usr/bin/tar -tf "$stage/archive.tar" | /usr/bin/awk '
   NR > 6 || length($0) > 128 { exit 1 }
   { print }
@@ -178,6 +265,9 @@ LC_ALL=C /usr/bin/tar -tvf "$stage/archive.tar" --numeric-owner | /usr/bin/awk '
 mkdir "$stage/runtime"
 /usr/bin/tar -xf "$stage/archive.tar" -C "$stage/runtime"
 "$stage/runtime/bin/agent-companion" verify-install --prefix "$stage/runtime"
+if [[ $bundled_flow -eq 1 ]]; then
+  flow_version "$stage/runtime/bin/flow" >/dev/null
+fi
 release="$releases/$expected"
 if [[ -e "$release" || -L "$release" ]]; then
   "$stage/runtime/bin/agent-companion" verify-install --prefix "$release"
@@ -215,6 +305,7 @@ done; fi
 [[ "$(launcher_fingerprint "$bin_root/agents")" == "$agents_before" && \
    "$(launcher_fingerprint "$bin_root/terminal-workspace")" == "$workspace_before" && \
    "$(readlink "$current" || true)" == "$previous" ]] || { printf 'Installation state changed; activation cancelled.\n' >&2; exit 1; }
+check_flow_fingerprint "$flow_before" "$current/bin/flow"
 ln -s "$release" "$stage/current"
 /bin/mv -fh "$stage/current" "$current"
 activated=1
