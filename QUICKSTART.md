@@ -153,6 +153,8 @@ To wake the agent working on that PR, start `flow wakes send` in the second term
 
 On Flow 0.16.0 or later, run `flow update` for updates. Then restart the watcher and sender to load the new version.
 
+On Flow 0.17.0 or later, add `--queue-entry` to the sender command if you want wakes when a paired PR enters the merge queue.
+
 ## Shared session monitoring
 
 The **session monitor**, also called the collector, is a separate local Zig
