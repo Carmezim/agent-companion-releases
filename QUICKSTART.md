@@ -151,6 +151,8 @@ Companion includes Flow. Run `flow setup` to choose a repository, then `flow pr 
 
 To wake the agent working on that PR, start `flow wakes send` in the second terminal. Ask the agent to request its PR and approve the destination in the sender terminal. [Set up and verify your first wake](README.md#wake-an-agent-for-one-pull-request) · [Install Flow without Companion](README.md#install-flow-on-its-own)
 
+On Flow 0.16.0 or later, run `flow update` for updates. Then restart the watcher and sender to load the new version.
+
 ## Shared session monitoring
 
 The **session monitor**, also called the collector, is a separate local Zig
