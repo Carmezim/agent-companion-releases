@@ -117,6 +117,10 @@ The panel reports refused requests and destinations it cannot verify.
 Panel and floating modes need no tmux. The optional `agents --workspace` mode
 requires tmux 3.6+ and keeps a list beside agent terminals.
 
+### Review Flow wake requests
+
+With Agent Companion 0.15.0 or later, start [the Flow watcher](https://github.com/Carmezim/agent-companion-releases#use-flow-to-follow-pull-requests). After its first successful pass, run `flow wakes send --panel` in a second terminal and review the saved pairings it shows. Ask the agent working on the PR to request wakes from its session. Flow can pair an uncontested request when it verifies that session is the only match for the open PR. For a decision, select the requesting session and use the actions under **Needs your input** in Details. **Review replacement** shows both destinations before you confirm a change. You can also answer in the sender terminal.
+
 ### Restore Companion after a Rex restart
 
 This needs a Rex version that implements the program-resume protocol. Older
